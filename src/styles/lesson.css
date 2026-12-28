@@ -47,3 +47,6 @@
 .lesson-result { background: var(--lime); color: #111111; border-color: transparent; }
 .lesson-sources { font-size: 14px; color: var(--muted); }
 .lesson-sources summary { cursor: pointer; }
+.audio__btn[aria-busy='true'] { opacity: 0.55; }
+.lesson-sources p { margin: 8px 0 4px; }
+.lesson-sources a { color: inherit; }

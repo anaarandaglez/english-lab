@@ -129,7 +129,7 @@ async function rest(req, res, url, body, claims) {
   const schema = req.headers['accept-profile'] || req.headers['content-profile'] || 'public';
   if (!/^(app|content|public)$/.test(schema)) return err(res, 406, 'PGRST106', 'schema not exposed');
   const name = url.pathname.replace('/rest/v1/', '');
-  const ident = (s) => { if (!/^[a-z_]+$/.test(s)) throw new Error('bad identifier'); return `"${s}"`; };
+  const ident = (s) => { if (!/^[a-z_][a-z0-9_]*$/.test(s)) throw new Error('bad identifier'); return `"${s}"`; };
   try {
     if (name.startsWith('rpc/')) {
       await asRole(claims, (c) => c.query(`select ${ident(schema)}.${ident(name.slice(4))}()`));

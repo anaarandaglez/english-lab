@@ -19,6 +19,7 @@ insert into content.levels values ('A1', 1) on conflict do nothing;
 insert into content.modules values ('A1.M00', 'A1', 0, 'Test module', 'alex', 0) on conflict do nothing;
 insert into content.units values ('A1.M00.U1', 'A1.M00', 1, 'Test unit') on conflict do nothing;
 insert into content.lessons (unit_code, body) values ('A1.M00.U1', '{"test": true}') on conflict do nothing;
+insert into content.audio (key, unit_code, bytes, data_b64) values ('A1.M00.U1/0123456789.mp3', 'A1.M00.U1', 3, 'AAAA') on conflict do nothing;
 
 -- ---------------------------------------------------------------- Ana signed in
 set local role authenticated;
@@ -35,6 +36,8 @@ select t.ok((select count(*) from content.units) >= 1, 'signed-in user reads cou
 select t.ok(t.fails($$insert into content.units values ('A1.M00.U9','A1.M00',9,'x')$$), 'signed-in user cannot change content');
 select t.ok((select count(*) from content.lessons) >= 1, 'signed-in user reads lessons');
 select t.ok(t.fails($$update content.lessons set body = '{}'$$) or not exists (select 1 from content.lessons where body = '{}'), 'signed-in user cannot change lessons');
+select t.ok((select count(*) from content.audio) >= 1, 'signed-in user hears lesson audio');
+select t.ok(t.fails($$update content.audio set bytes = 1$$), 'signed-in user cannot change audio');
 select t.ok(t.fails($$select * from app_private.access_codes$$), 'access codes are not readable');
 select t.ok(t.fails($$select * from auth.users$$), 'auth.users is not readable');
 select t.ok(t.fails($$select app_private.before_user_created('{}'::jsonb)$$), 'the hook cannot be called by users');
@@ -60,6 +63,7 @@ set local role anon;
 select t.ok(t.fails($$select * from app.profiles$$), 'anonymous cannot read profiles');
 select t.ok(t.fails($$select * from content.units$$), 'anonymous cannot read course content');
 select t.ok(t.fails($$select * from content.lessons$$), 'anonymous cannot read lessons');
+select t.ok(t.fails($$select * from content.audio$$), 'anonymous cannot hear lesson audio');
 select t.ok(t.fails($$select app.forget_signup_code()$$), 'anonymous cannot call account functions');
 reset role;
 

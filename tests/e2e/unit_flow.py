@@ -25,11 +25,15 @@ FAKE_SPEECH = """
   const synth = { getVoices: () => window.__voices || [], speak: (u) => window.__spoken.push({ text: u.text, lang: u.voice && u.voice.lang, rate: u.rate }),
     cancel() {}, addEventListener() {} };
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+  window.__played = [];
+  window.Audio = class { constructor(src) { this.src = src; } play() { window.__played.push(this.src); return Promise.resolve(); } pause() {} };
 })();
 """
 
+audio_keys = []
 def account(b, email, voices):
     ctx = b.new_context(viewport={'width': 1440, 'height': 900})
+    ctx.on('request', lambda r: audio_keys.append(r.url.split('key=eq.')[1].split('&')[0].replace('%2F', '/')) if '/rest/v1/audio' in r.url and 'key=eq.' in r.url else None)
     ctx.add_init_script(f"window.__voices = {json.dumps(voices)};" + FAKE_SPEECH)
     pg = ctx.new_page()
     errors = []; pg.on('pageerror', lambda e: errors.append(str(e)))
@@ -81,19 +85,23 @@ with sync_playwright() as p:
     ok(pg.locator('.letter').count() == 26, '26 letters with their pronunciation')
     ok(not pg.is_visible('.lesson-voice .form-msg'), 'no warning when there is a British voice')
     ok(db("select status from app.unit_progress p join auth.users u on u.id=p.user_id where u.email='luz@example.test'") == 'started', 'opening the unit saves it as started')
-    pg.locator('.letter').last.click()
-    sp = pg.evaluate('window.__spoken.at(-1)')
-    ok(sp['lang'] == 'en-GB' and sp['rate'] == 1, f'letters are read with the British voice ({sp})')
-    pg.click('#sec-groups .audio__btn--slow >> nth=0')
-    sp = pg.evaluate('window.__spoken.at(-1)')
-    ok(sp['lang'] == 'en-GB' and sp['rate'] < 1, f'the slow button reads more slowly ({sp})')
+    has_audio = bool(body.get('audio'))
+    ok(has_audio and len(body['audio']) >= 26, f'the lesson has its own audio files ({len(body.get("audio", {}))} texts)')
+    pg.locator('.letter').last.click(); pg.wait_for_timeout(500)
+    ok(len(pg.evaluate('window.__played')) == 1 and pg.evaluate('window.__spoken.length') == 0, f"letters play the recorded/generated file, not the browser voice ({pg.evaluate('[window.__played.length, window.__spoken.length]')})")
+    ok(audio_keys and audio_keys[-1] == body['audio']['Z']['normal'], f'the right file is loaded for Z ({audio_keys[-1:]})')
+    pg.click('#sec-groups .audio__btn--slow >> nth=0'); pg.wait_for_timeout(500)
+    ok(audio_keys[-1].endswith('-slow.mp3'), f'the slow button loads the slow version ({audio_keys[-1]})')
+    anon = pg.evaluate("fetch('%s/rest/v1/audio?select=key&key=eq.' + encodeURIComponent('%s'), {headers: {apikey: 'x', 'Accept-Profile': 'content'}}).then(r => r.status)" % (API, body['audio']['Z']['normal']))
+    ok(anon in (401, 403), f'without a session the audio cannot be downloaded (HTTP {anon})')
     pg.screenshot(path='/tmp/u-03-unit-top.png', full_page=False)
 
     # Exercises: one wrong on purpose, the rest right
     first = pg.locator('#ex-listen-letter .ex-item').first
     first.locator('.audio__btn').first.click()
     item0 = exercises[0]['items'][0]
-    ok(pg.evaluate('window.__spoken.at(-1).text') == item0['say'], 'the listening item plays its audio')
+    pg.wait_for_timeout(400)
+    ok(audio_keys[-1] == body['audio'][item0['say']]['normal'], 'the listening item plays its audio')
     wrong = next(o for o in item0['options'] if o != item0['answer'])
     first.get_by_role('button', name=wrong, exact=True).click(); pg.wait_for_timeout(200)
     ok('No es correcto' in first.inner_text() and item0['why'] in first.inner_text(), 'a wrong answer is corrected with the explanation')
@@ -133,12 +141,13 @@ with sync_playwright() as p:
     ok(not errors, f'no script errors ({errors[:2]})')
     ctx.close()
 
-    # --- Device without a British voice: warning, no American fallback
+    # --- Audio cannot load and the device has no British voice: clear warning, no American fallback
     ctx, pg, errors = account(b, 'mar@example.test', [{'name': 'Samantha', 'lang': 'en-US', 'localService': True}])
+    pg.route('**/rest/v1/audio**', lambda route: route.abort())
     pg.goto(APP + '#/unit/A1.M00.U1'); pg.wait_for_timeout(1500)
-    ok('no tiene ninguna voz británica' in pg.inner_text('.lesson-voice'), 'without a British voice the unit says so')
-    pg.locator('.letter').first.click()
-    ok(pg.evaluate('window.__spoken.length') == 0, 'and does not use the American voice')
+    pg.locator('.letter').first.click(); pg.wait_for_timeout(5000)
+    ok(pg.evaluate('window.__spoken.length') == 0, 'the American voice is never used as a fallback')
+    ok('voz británica' in pg.inner_text('.lesson-voice'), f"without the file and without a British voice, the unit says so ({pg.inner_text('.lesson-voice')[:80]!r})")
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(300)
     pg.screenshot(path='/tmp/u-07-unit-mobile-novoice.png')
     ctx.close()

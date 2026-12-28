@@ -2,7 +2,7 @@
 // Answers live in memory while the app is open, so a re-render never loses them.
 import { esc } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
-import { loadLesson } from '../data/content-source.js';
+import { loadLesson, loadAudio } from '../data/content-source.js';
 import { getUnitProgress, saveUnitProgress } from '../lib/account.js';
 import { speak, pickVoice, speechSupported, voicesKnown, wantedAccent, onVoicesChange } from '../lib/speech.js';
 
@@ -19,7 +19,8 @@ const play = (text, label = 'Escuchar') => `<span class="audio" role="group" ari
   <button class="audio__btn audio__btn--slow" type="button" data-say="${esc(text)}" data-slow aria-label="${esc(label)} más lento">${icon('audio', 18)}<small>lento</small></button>
 </span>`;
 
-function voiceNotice() {
+function voiceNotice(lesson) {
+  if (lesson?.audio && Object.keys(lesson.audio).length) return '';
   if (!speechSupported()) return `<p class="form-msg form-msg--warn">Este navegador no puede reproducir audio de voz. Puedes seguir la unidad con la pronunciación escrita (IPA).</p>`;
   if (!voicesKnown()) return '';
   if (pickVoice()) return '';
@@ -92,10 +93,17 @@ function renderExercises(unit, list = []) {
 
 export function renderLesson(unit, lesson, status) {
   if (!lesson) return '';
-  const sources = (lesson.sources || []).length
-    ? `<details class="lesson-sources"><summary>Fuentes de la pronunciación</summary><ul>${lesson.sources.map((s) => `<li>${esc(s.what)}: ${esc(s.where)}</li>`).join('')}</ul></details>` : '';
+  const credits = (lesson.audio_credits || []);
+  const voices = (lesson.audio_voices || []).map((v) => ({ bm_george: 'George (bm_george)', bf_emma: 'Emma (bf_emma)' }[v] || v));
+  const sources = (lesson.sources || []).length || credits.length
+    ? `<details class="lesson-sources"><summary>Fuentes y créditos</summary>
+      ${(lesson.sources || []).length ? `<p>Pronunciación:</p><ul>${lesson.sources.map((s) => `<li>${esc(s.what)}: ${esc(s.where)}</li>`).join('')}</ul>` : ''}
+      ${credits.length ? `<p>Grabaciones de letras de Wikimedia Commons, recortadas, con el volumen igualado y con versión lenta (las adaptaciones mantienen la licencia de cada original):</p>
+        <ul>${credits.map((c) => `<li>${esc(c.text)}: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.file.replace('File:', ''))}</a>, ${esc(c.author || 'autor no indicado')}, ${c.licence_url ? `<a href="${esc(c.licence_url)}" target="_blank" rel="noopener">${esc(c.licence)}</a>` : esc(c.licence)}</li>`).join('')}</ul>` : ''}
+      ${voices.length ? `<p>El resto del audio está generado con Kokoro-82M (licencia Apache 2.0), voces ${esc(voices.join(' y '))}.</p>` : ''}
+    </details>` : '';
   const badge = status ? `<span class="state__tag">${{ started: 'Empezada', completed: 'Completada', mastered: 'Dominada' }[status]}</span>` : '';
-  return `<div class="lesson-voice">${voiceNotice()}</div>
+  return `<div class="lesson-voice">${voiceNotice(lesson)}</div>
     <section class="panel lesson-block"><span class="panel__title">Objetivo ${badge}</span><p>${esc(lesson.goal)}</p></section>
     ${(lesson.sections || []).map(renderSection).join('')}
     ${renderVocabulary(lesson.vocabulary)}
@@ -120,7 +128,25 @@ export async function bindLesson(root, unit) {
     if (focusSel) box.querySelector(focusSel)?.focus();
   };
   draw();
-  const stopVoices = onVoicesChange(() => { if (box.isConnected) box.querySelector('.lesson-voice').innerHTML = voiceNotice(); else stopVoices(); });
+  const stopVoices = onVoicesChange(() => { if (box.isConnected) box.querySelector('.lesson-voice').innerHTML = voiceNotice(lesson); else stopVoices(); });
+
+  // Recorded or generated audio first; the device's voice only if a file is missing or cannot load.
+  let player = null;
+  const playText = async (text, slow, button) => {
+    const files = lesson.audio?.[text];
+    player?.pause();
+    if (files) {
+      button.setAttribute('aria-busy', 'true');
+      try {
+        // If the file does not arrive in a few seconds (no connection), use the device voice instead of waiting.
+        const url = await Promise.race([loadAudio(slow ? files.slow : files.normal), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 4000))]);
+        player = new Audio(url);
+        await player.play();
+        return;
+      } catch { /* fall back to the device voice */ } finally { button.removeAttribute('aria-busy'); }
+    }
+    if (!speak(text, { slow })) box.querySelector('.lesson-voice').innerHTML = voiceNotice(null) || '<p class="form-msg form-msg--warn">No se ha podido reproducir el audio. Comprueba la conexión y vuelve a probar.</p>';
+  };
 
   const finish = async () => {
     const all = lesson.exercises.every((ex) => sets(unit, ex.id).size === ex.items.length);
@@ -144,7 +170,7 @@ export async function bindLesson(root, unit) {
 
   box.addEventListener('click', (e) => {
     const say = e.target.closest('[data-say]');
-    if (say) { speak(say.dataset.say, { slow: say.hasAttribute('data-slow') }); return; }
+    if (say) { playText(say.dataset.say, say.hasAttribute('data-slow'), say); return; }
     const opt = e.target.closest('.ex-opt');
     if (opt && !opt.disabled) { answer(opt.dataset.ex, opt.dataset.i, opt.dataset.value); return; }
     const reset = e.target.closest('[data-reset]');

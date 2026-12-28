@@ -5,7 +5,29 @@ import { supabase } from '../lib/supabase.js';
 let cache = null;
 
 const lessons = new Map();
-export function clearContentCache() { cache = null; lessons.clear(); }
+const audioUrls = new Map(); // key -> object URL of the MP3 (memory only, gone when the session ends)
+export function clearContentCache() {
+  cache = null; lessons.clear();
+  audioUrls.forEach((u) => Promise.resolve(u).then((url) => url && URL.revokeObjectURL(url)).catch(() => {}));
+  audioUrls.clear();
+}
+
+// One lesson audio file, read with the session like the rest of the content.
+export function loadAudio(key) {
+  if (!audioUrls.has(key)) {
+    const p = (async () => {
+      const { data, error } = await supabase.schema('content').from('audio').select('data_b64').eq('key', key);
+      if (error || !data?.[0]) throw error || new Error('audio not found');
+      const bin = atob(data[0].data_b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+    })();
+    p.catch(() => audioUrls.delete(key));
+    audioUrls.set(key, p);
+  }
+  return audioUrls.get(key);
+}
 
 // The lesson of one unit, or null if it is not written yet.
 export async function loadLesson(unitCode) {
