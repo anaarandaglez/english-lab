@@ -1,0 +1,56 @@
+/* App shell: sidebar on desktop, rail on tablet, bottom bar on mobile (approved F layouts). */
+.app { display: flex; min-height: 100vh; min-height: 100dvh; }
+
+.sidebar, .rail { display: none; }
+.sidebar { width: 256px; flex-shrink: 0; border-right: 1px solid var(--line-soft); padding: 28px 16px; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; }
+.sidebar__brand { border: none; background: transparent; text-align: left; padding: 0 10px 22px; text-decoration: none; display: block; }
+.sidebar__brand strong { display: block; font-family: var(--serif); font-weight: 400; font-size: 28px; line-height: 1; }
+.sidebar__brand span { display: block; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.sidebar__group { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
+.sidebar__group-title { font-size: 12px; font-weight: 600; color: var(--muted-2); padding: 4px 10px; }
+.sidebar__link { min-height: 42px; border-radius: var(--radius-s); display: flex; align-items: center; gap: 12px; padding: 0 10px; text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 500; }
+.sidebar__link:hover { background: var(--soft); color: var(--ink); }
+.sidebar__link[aria-current='page'] { background: var(--lilac); font-weight: 600; }
+.sidebar__link .label { flex: 1; }
+.sidebar__dot { width: 8px; height: 8px; border-radius: 2px; }
+.sidebar__footer { margin-top: auto; padding-top: 16px; }
+
+.rail { width: 96px; flex-shrink: 0; border-right: 1px solid var(--line-soft); flex-direction: column; align-items: center; gap: 4px; padding: 22px 8px; position: sticky; top: 0; height: 100vh; height: 100dvh; }
+.rail__brand { font-family: var(--serif); font-size: 24px; text-decoration: none; padding-bottom: 18px; }
+.rail__link, .rail__more { width: 80px; min-height: 62px; border-radius: var(--radius-m); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-decoration: none; color: var(--ink); font-size: 12px; font-weight: 500; border: none; background: transparent; }
+.rail__link[aria-current='page'] { background: var(--soft); font-weight: 600; }
+.rail__more { margin-top: auto; border: 1px solid var(--line); background: var(--paper); }
+
+.main { flex: 1; min-width: 0; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
+.main__inner { max-width: var(--content-max); margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.screen { display: flex; flex-direction: column; gap: 16px; }
+.topbar { display: flex; align-items: center; gap: 10px; }
+.topbar__brand { font-family: var(--serif); font-size: 22px; text-decoration: none; flex-shrink: 0; padding-right: 4px; }
+.search-trigger { flex: 1; max-width: 440px; margin-left: auto; height: 44px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--paper); display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 15px; color: var(--muted); text-decoration: none; }
+.search-trigger:hover { color: var(--ink); }
+
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--paper); border-top: 1px solid var(--line-soft); display: grid; grid-template-columns: repeat(5, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar__item { min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: var(--muted-2); font-size: 12px; font-weight: 500; border: none; background: transparent; border-top: 2px solid transparent; }
+.tabbar__item[aria-current='page'], .tabbar__item[aria-expanded='true'] { color: var(--ink); font-weight: 600; border-top-color: var(--ink); }
+
+@media (min-width: 760px) {
+  .rail { display: flex; }
+  .tabbar, .topbar__brand { display: none; }
+  .main { padding: 24px 28px 40px; }
+  .main__inner, .screen { gap: 20px; }
+}
+@media (min-width: 1200px) {
+  .rail { display: none; }
+  .sidebar { display: flex; }
+  .main { padding: 32px 48px 48px; }
+}
+
+/* "Todo": every section, as a sheet on mobile and tablet */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(17, 17, 17, 0.32); z-index: 30; }
+.sheet { position: fixed; z-index: 31; left: 0; right: 0; bottom: 0; max-height: 86vh; overflow-y: auto; background: var(--paper); border-radius: 20px 20px 0 0; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.sheet__head { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 4px; }
+.sheet__head h2 { font-size: 26px; }
+.sheet__close { border: 1px solid var(--line); background: var(--paper); border-radius: var(--radius-s); min-height: 40px; padding: 0 14px; font-size: 14px; }
+@media (min-width: 760px) {
+  .sheet { left: 96px; right: auto; top: 0; bottom: 0; width: 360px; max-height: none; border-radius: 0; border-right: 1px solid var(--line-soft); padding: 28px 16px; }
+}
