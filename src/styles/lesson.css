@@ -22,7 +22,7 @@
 .sound-groups__ipa { min-width: 56px; font-size: 18px; }
 .sound-groups__letters { flex: 1; font-family: var(--serif); font-size: 22px; }
 .examples li { display: flex; align-items: center; gap: 12px; }
-.examples span { display: flex; flex-direction: column; gap: 2px; }
+.examples li > span:not(.audio) { display: flex; flex-direction: column; gap: 2px; }
 .examples b { font-weight: 600; }
 .examples small { color: var(--muted); font-size: 14px; }
 
