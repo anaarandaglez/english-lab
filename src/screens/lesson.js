@@ -14,7 +14,9 @@ const sets = (unit, ex) => {
 };
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 // Numbers typed with spaces or hyphens (0161 496 0012) count as the same digits.
-const sameAnswer = (want, got) => norm(want) === norm(got) || (/^\d+$/.test(want) && want === String(got).replace(/[\s-]/g, ''));
+// Numbers dictated in groups (0161 496 0012): the digits must match; spaces and hyphens do not count.
+const digitsOnly = (x) => String(x).replace(/[\s-]/g, '');
+const sameAnswer = (want, got) => norm(want) === norm(got) || (/^[\d\s-]+$/.test(want) && digitsOnly(want) === digitsOnly(got));
 const picks = new Map(); // `${unit}:${exercise}:${item}` -> indices of the words chosen so far
 const orderPicks = (unit, ex, i) => { const k = `${unit}:${ex}:${i}`; if (!picks.has(k)) picks.set(k, []); return picks.get(k); };
 
@@ -109,7 +111,7 @@ function renderItem(unit, ex, item, i) {
     }).join('')}</div>`;
   }
   const answer = ex.type === 'listen_type' ? item.answers[0] : item.answer;
-  const prettyAnswer = /^\d{9,}$/.test(answer) ? answer.replace(/^(\d{3,4})(\d{3,4})(\d{4})$/, '$1 $2 $3') : answer;
+  const prettyAnswer = answer;   // phone numbers are written with the same groups as they are dictated
   const feedback = done ? `<p class="form-msg ${done.ok ? 'form-msg--ok' : 'form-msg--error'}" role="status">${done.ok ? 'Correcto.' : `No es correcto. La respuesta es <b lang="en-GB">${esc(prettyAnswer)}</b>.`} ${esc(item.why || '')}</p>` : '';
   return `<li class="ex-item">${listen}${prompt}${control}${feedback}</li>`;
 }
