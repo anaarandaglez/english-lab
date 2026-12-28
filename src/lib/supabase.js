@@ -12,7 +12,8 @@ export const supabase = configured
       auth: {
         persistSession: true,      // session survives reloads and restarts (MVP 2 requirement)
         autoRefreshToken: true,
-        detectSessionInUrl: false, // email links are handled explicitly (token_hash), see auth.js
+        detectSessionInUrl: false, // email links are handled explicitly in account.js init()
+        flowType: 'pkce',          // default Supabase emails come back as ?code=… (no clash with the hash router)
         storageKey: 'english-lab-auth',
       },
     })

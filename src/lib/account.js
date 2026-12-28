@@ -70,13 +70,36 @@ async function setSession(session) {
 }
 
 export async function init() {
-  // Email links (confirmation and password reset) arrive as ?token_hash=…&type=…
+  // Email links come back to the app in one of three forms:
+  //  - ?code=…                 default Supabase emails (PKCE): confirmation or password reset
+  //  - ?token_hash=…&type=…    custom email templates, if custom SMTP is set up later
+  //  - ?error=… or #error=…    expired or already used link
   const params = new URLSearchParams(location.search);
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  const code = params.get('code');
   const tokenHash = params.get('token_hash'), type = params.get('type');
+  const linkError = params.get('error_description') || hashParams.get('error_description');
+  const linkErrorCode = params.get('error_code') || hashParams.get('error_code') || '';
   let linkResult = null;
-  if (tokenHash && type) {
+  const cleanUrl = () => history.replaceState(null, '', location.pathname + (hashParams.has('error') || hashParams.has('error_description') ? '' : location.hash));
+  if (linkError) {
+    cleanUrl();
+    linkResult = { error: friendly({ code: linkErrorCode, message: linkError }) };
+  } else if (code) {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    cleanUrl();
+    if (error) {
+      // The email address is already confirmed by Supabase at this point; only the session
+      // could not be created (link opened in another browser, or already used).
+      linkResult = { error: 'El enlace se ha abierto en otro navegador o ya se había usado. Si era la confirmación, tu cuenta ya está activada: inicia sesión. Si era para cambiar la contraseña, vuelve a pedirlo desde este navegador.' };
+    } else {
+      linkResult = { type: data.redirectType === 'recovery' ? 'recovery' : 'email' };
+      if (data.redirectType === 'recovery') state.recovering = true;
+      if (data.session) await setSession(data.session);
+    }
+  } else if (tokenHash && type) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
-    history.replaceState(null, '', location.pathname + location.hash);
+    cleanUrl();
     linkResult = error ? { error: friendly(error) } : { type };
     if (!error && type === 'recovery') state.recovering = true;
     if (!error && data.session) await setSession(data.session);

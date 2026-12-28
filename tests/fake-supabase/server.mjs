@@ -41,9 +41,19 @@ async function asRole(claims, fn) {
 const send = (res, status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*', ...headers }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const err = (res, status, code, msg) => send(res, status, { code, error_code: code, msg, message: msg });
 
-async function mail(to, type, tokenHash, siteUrl) {
-  mails.push({ to, type, link: `${siteUrl}?token_hash=${tokenHash}&type=${type}`, at: Date.now() });
+// Default Supabase templates send {{ .ConfirmationURL }}: a link to /auth/v1/verify that redirects
+// back to the app. With PKCE (code_challenge in the request) it redirects with ?code=….
+// Without PKCE this imitates the custom templates (?token_hash=…) used before.
+const challenges = new Map(); // token -> { challenge, method }
+const codes = new Map();      // auth code -> { userId, challenge, method, type, used }
+async function mail(to, type, token, siteUrl, pkce) {
+  const link = pkce
+    ? `http://localhost:${PORT}/auth/v1/verify?token=${token}&type=${type === 'email' ? 'signup' : type}&redirect_to=${encodeURIComponent(siteUrl)}`
+    : `${siteUrl}?token_hash=${token}&type=${type}`;
+  if (pkce) challenges.set(token, pkce);
+  mails.push({ to, type, link, at: Date.now() });
 }
+const pkceOf = (body) => (body.code_challenge ? { challenge: body.code_challenge, method: body.code_challenge_method || 'plain' } : null);
 
 async function auth(req, res, url, body, claims) {
   const path = url.pathname.replace('/auth/v1', '');
@@ -57,8 +67,18 @@ async function auth(req, res, url, body, claims) {
     if ((await q('select 1 from auth.users where email = $1', [body.email])).length) return err(res, 422, 'user_already_exists', 'User already registered');
     const id = crypto.randomUUID(), token = crypto.randomBytes(16).toString('hex');
     const [u] = await q("insert into auth.users (id, email, encrypted_password, raw_user_meta_data, confirmation_token) values ($1,$2,extensions.crypt($3, extensions.gen_salt('bf')),$4,$5) returning *", [id, body.email, body.password, meta, token]);
-    await mail(body.email, 'email', token, body.redirect_to || url.searchParams.get('redirect_to') || 'http://localhost:4173/');
+    await mail(body.email, 'email', token, body.redirect_to || url.searchParams.get('redirect_to') || 'http://localhost:4173/', pkceOf(body));
     return send(res, 200, userJson(u));
+  }
+  if (path === '/verify' && req.method === 'GET') {
+    const token = url.searchParams.get('token'), type = url.searchParams.get('type'), to = url.searchParams.get('redirect_to');
+    const col = type === 'recovery' ? 'recovery_token' : 'confirmation_token';
+    const [u] = await q(`update auth.users set ${col} = null, email_confirmed_at = coalesce(email_confirmed_at, now()) where ${col} = $1 returning *`, [token]);
+    if (!u) return send(res, 303, undefined, { location: `${to}#error=access_denied&error_code=otp_expired&error_description=${encodeURIComponent('Email link is invalid or has expired')}` });
+    const p = challenges.get(token); challenges.delete(token);
+    const code = crypto.randomUUID();
+    codes.set(code, { userId: u.id, ...p, type });
+    return send(res, 303, undefined, { location: `${to}${to.includes('?') ? '&' : '?'}code=${code}` });
   }
   if (path === '/verify' && req.method === 'POST') {
     const col = body.type === 'recovery' ? 'recovery_token' : 'confirmation_token';
@@ -73,6 +93,11 @@ async function auth(req, res, url, body, claims) {
       [u] = await q('select * from auth.users where email = $1 and encrypted_password = extensions.crypt($2, encrypted_password)', [body.email, body.password]);
       if (!u) return err(res, 400, 'invalid_credentials', 'Invalid login credentials');
       if (!u.email_confirmed_at) return err(res, 400, 'email_not_confirmed', 'Email not confirmed');
+    } else if (grant === 'pkce') {
+      const c = codes.get(body.auth_code); codes.delete(body.auth_code);
+      const expected = c && (c.method === 's256' || c.method === 'S256') ? crypto.createHash('sha256').update(body.code_verifier || '').digest('base64url') : body.code_verifier;
+      if (!c || !body.code_verifier || expected !== c.challenge) return err(res, 400, 'bad_code_verifier', 'code challenge does not match previously saved code verifier');
+      [u] = await q('select * from auth.users where id = $1', [c.userId]);
     } else if (grant === 'refresh_token') {
       const id = refresh.get(body.refresh_token); refresh.delete(body.refresh_token);
       [u] = id ? await q('select * from auth.users where id = $1', [id]) : [];
@@ -83,7 +108,7 @@ async function auth(req, res, url, body, claims) {
   if (path === '/recover' && req.method === 'POST') {
     const token = crypto.randomBytes(16).toString('hex');
     const [u] = await q('update auth.users set recovery_token = $2 where email = $1 returning id', [body.email, token]);
-    if (u) await mail(body.email, 'recovery', token, url.searchParams.get('redirect_to') || 'http://localhost:4173/');
+    if (u) await mail(body.email, 'recovery', token, url.searchParams.get('redirect_to') || 'http://localhost:4173/', pkceOf(body));
     return send(res, 200, {});
   }
   if (path === '/user') {

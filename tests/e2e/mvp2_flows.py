@@ -117,6 +117,23 @@ with sync_playwright() as p:
     ok(pg.is_visible('text=Hola, Ana Aranda'), 'new password works')
     ok(pg.evaluate("document.documentElement.dataset.theme") == 'dark', 'Ana\'s settings come back from the server on a new sign-in')
 
+    # Default Supabase email links (PKCE): used link, other browser, clean address
+    ok('code=' not in pg.url and 'token' not in pg.url, 'the address bar no longer shows the one-time code')
+    pg.goto(APP + '#/settings'); pg.wait_for_timeout(600); pg.click('[data-action="signout"]'); pg.wait_for_timeout(900)
+    pg.goto(last_link('ana@example.test', 'recovery')); pg.wait_for_timeout(1200)
+    ok('caducado o ya se ha usado' in pg.inner_text('body'), 'a reset link used twice shows a clear message')
+    ok('#error' not in pg.url, 'the error is removed from the address')
+    ctx2 = b.new_context(); other = ctx2.new_page()
+    signup(other, 'Carla', 'carla@example.test', 'Clave-carla-26', 'prueba de acceso')
+    ctx3 = b.new_context(); third = ctx3.new_page()
+    third.goto(last_link('carla@example.test', 'email')); third.wait_for_timeout(1200)
+    ok('otro navegador' in third.inner_text('body'), 'a confirmation opened in another browser explains what to do')
+    third.fill('#email', 'carla@example.test'); third.fill('#password', 'Clave-carla-26'); third.click('button[type=submit]'); third.wait_for_timeout(1500)
+    third.goto(APP + '#/today'); third.wait_for_timeout(800)
+    ok(third.is_visible('text=Hola, Carla'), 'the account is confirmed anyway and Carla can sign in')
+    ctx2.close(); ctx3.close()
+    pg.fill('#email', 'ana@example.test'); pg.fill('#password', 'Nueva-clave-26'); pg.click('button[type=submit]'); pg.wait_for_timeout(1500)
+
     # Desktop and tablet look
     for w, h, n in [(1440, 900, 'desktop'), (834, 1112, 'tablet')]:
         pg.set_viewport_size({'width': w, 'height': h}); pg.goto(APP + '#/settings'); pg.wait_for_timeout(700)
