@@ -14,7 +14,9 @@ const sets = (unit, ex) => {
 };
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-const play = (text, label = 'Escuchar') => `<span class="audio" role="group" aria-label="${esc(label)}">
+// Audio of the lesson being drawn: a text whose audio did not pass the check gets no audio button.
+let audioMap = null;
+const play = (text, label = 'Escuchar') => (audioMap && !audioMap[text]) ? '' : `<span class="audio" role="group" aria-label="${esc(label)}">
   <button class="audio__btn" type="button" data-say="${esc(text)}" aria-label="${esc(label)}">${icon('audio', 18)}</button>
   <button class="audio__btn audio__btn--slow" type="button" data-say="${esc(text)}" data-slow aria-label="${esc(label)} más lento">${icon('audio', 18)}<small>lento</small></button>
 </span>`;
@@ -93,6 +95,7 @@ function renderExercises(unit, list = []) {
 
 export function renderLesson(unit, lesson, status) {
   if (!lesson) return '';
+  audioMap = lesson.audio && Object.keys(lesson.audio).length ? lesson.audio : null;
   const credits = (lesson.audio_credits || []);
   const voices = (lesson.audio_voices || []).map((v) => ({ bm_george: 'George (bm_george)', bf_emma: 'Emma (bf_emma)' }[v] || v));
   const sources = (lesson.sources || []).length || credits.length
