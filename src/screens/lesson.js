@@ -29,15 +29,24 @@ function voiceNotice(lesson) {
   return `<p class="form-msg form-msg--warn">Este dispositivo no tiene ninguna voz ${wantedAccent()} instalada, así que el audio está desactivado (no se usa otro acento). Puedes añadir una voz de inglés (Reino Unido) en los ajustes de voz o accesibilidad del sistema y volver a abrir la unidad. Mientras tanto tienes la pronunciación escrita (IPA).</p>`;
 }
 
-function renderSection(sec) {
-  const text = (sec.text || []).map((p) => `<p>${esc(p)}</p>`).join('');
+// ---------------------------------------------------------------- part 1 · Aprende
+// One idea per block, with its example and its audio next to it. «Clave» (main rule) and «Ojo»
+// (typical mistake from Spanish) stand out in boxes; at most two boxes per section.
+const exampleOf = (b) => (b.example?.en ? `<span class="idea__example" lang="en-GB">${esc(b.example.en)}</span>` : '');
+const idea = (b) => `<div class="idea"><p class="idea__text">${esc(b.text)}</p>${b.say || b.example ? `<div class="idea__side">${exampleOf(b)}${b.say ? play(b.say, `Escuchar ${b.example?.en || b.say}`) : ''}</div>` : ''}</div>`;
+const callout = (kind, b) => `<div class="callout callout--${kind}"><span class="callout__label">${kind === 'key' ? 'Clave' : 'Ojo'}</span>
+  <div class="callout__body"><p>${esc(b.text)}</p>${b.say ? `<div class="idea__side">${play(b.say, `Escuchar ${b.say}`)}</div>` : ''}</div></div>`;
+
+function renderSection(sec, n) {
+  const boxes = [sec.key && callout('key', sec.key), ...(sec.watch || []).map((w) => callout('watch', w))].filter(Boolean).slice(0, 2);
+  const blocks = [...(sec.text || []).map((t) => ({ text: t })), ...(sec.blocks || [])].map(idea).join('');
   let extra = '';
   if (sec.letters) {
-    extra = `<div class="letters">${sec.letters.map((l) => `<button class="letter" type="button" data-say="${esc(l.say || l.letter)}"><b>${esc(l.letter)}</b><span>${esc(l.ipa)}</span></button>`).join('')}</div>
-      <p class="note">Toca una letra para oírla. Para oírla más lenta: ${play('A, B, C', 'Escuchar A, B, C')}</p>`;
+    extra = `<div class="letters">${sec.letters.map((l) => `<button class="letter" type="button" data-say="${esc(l.say || l.letter)}" aria-label="${esc(l.letter)}, ${esc(l.ipa)}"><b>${esc(l.letter)}</b><span>${esc(l.ipa)}</span></button>`).join('')}</div>
+      ${audioMap?.['A, B, C'] || !audioMap ? `<div class="idea"><p class="idea__text">Para oír letras seguidas, más despacio:</p><div class="idea__side"><span class="idea__example" lang="en-GB">A, B, C</span>${play('A, B, C', 'Escuchar A, B, C')}</div></div>` : ''}`;
   }
   if (sec.groups) {
-    extra = `<ul class="sound-groups">${sec.groups.map((g) => `<li><span class="sound-groups__ipa">${esc(g.sound)}</span><span class="sound-groups__letters">${g.letters.map(esc).join(' · ')}</span>${play(g.letters.join(', '), `Escuchar ${g.letters.join(', ')}`)}</li>`).join('')}</ul>`;
+    extra = `<ul class="sound-groups">${sec.groups.map((g) => `<li><span class="sound-groups__ipa">${esc(g.sound)}</span><span class="sound-groups__letters">${g.letters.map(esc).join(' · ')}</span>${play(g.letters.length > 1 ? g.letters.join(', ') : g.letters[0], `Escuchar ${g.letters.join(', ')}`)}</li>`).join('')}</ul>`;
   }
   if (sec.tips) {
     extra = `<div class="tips">${sec.tips.map((t) => `<div class="tip"><b>${esc(t.title)}</b><p>${esc(t.text)}</p></div>`).join('')}</div>`;
@@ -45,17 +54,19 @@ function renderSection(sec) {
   if (sec.examples) {
     extra = `<ul class="examples">${sec.examples.map((e) => `<li>${play(e.en)}<span><b lang="en-GB">${esc(e.en)}</b><small>${esc(e.es)}</small></span></li>`).join('')}</ul>`;
   }
-  return `<section class="panel lesson-block" id="sec-${esc(sec.id)}"><h2 class="panel__title">${esc(sec.title)}</h2>${text}${extra}</section>`;
+  return `<section class="lesson-sec" id="sec-${esc(sec.id)}">
+    <h3 class="lesson-sec__title"><span class="lesson-sec__num">1.${n}</span>${esc(sec.title)}</h3>
+    ${boxes.join('')}${blocks}${extra}
+  </section>`;
 }
 
+// ---------------------------------------------------------------- part 2 · Vocabulario
 function renderVocabulary(list = []) {
   if (!list.length) return '';
-  return `<section class="panel lesson-block"><h2 class="panel__title">Vocabulario</h2>
-    <ul class="examples">${list.map((w) => w.example
+  return `<ul class="examples vocab-list">${list.map((w) => w.example
       // «at», «dot»: the button reads a whole example email, shown next to the word.
       ? `<li>${play(w.example.say, `Escuchar el ejemplo ${w.example.show}`)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small><small class="vocab-example">Ejemplo: <span lang="en-GB">${esc(w.example.show)}</span></small></span></li>`
-      : `<li>${play(w.en)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small></span></li>`).join('')}</ul>
-  </section>`;
+      : `<li>${play(w.en)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small></span></li>`).join('')}</ul>`;
 }
 
 function renderItem(unit, ex, item, i) {
@@ -80,21 +91,32 @@ function renderItem(unit, ex, item, i) {
   return `<li class="ex-item">${listen}${prompt}${control}${feedback}</li>`;
 }
 
+// ---------------------------------------------------------------- part 3 · Practica
+const exDone = (unit, ex) => sets(unit, ex.id).size === ex.items.length;
+
 function renderExercises(unit, list = []) {
   if (!list.length) return '';
   const total = list.reduce((n, ex) => n + ex.items.length, 0);
   const answered = list.reduce((n, ex) => n + sets(unit, ex.id).size, 0);
   const right = list.reduce((n, ex) => n + [...sets(unit, ex.id).values()].filter((a) => a.ok).length, 0);
   const finished = answered === total;
-  return `<div class="section-head"><h2>Ejercicios</h2><span>${answered} de ${total} respondidas</span></div>
-    ${list.map((ex) => `<section class="panel lesson-block" id="ex-${esc(ex.id)}">
-      <h3 class="panel__title" tabindex="-1">${esc(ex.title)}</h3>
-      <ol class="ex-list">${ex.items.map((item, i) => renderItem(unit, ex, item, i)).join('')}</ol>
+  return `<ol class="ex-overview" aria-label="Ejercicios">${list.map((ex, i) => `<li><a href="#ex-${esc(ex.id)}" data-jump="ex-${esc(ex.id)}" class="${exDone(unit, ex) ? 'is-done' : ''}" aria-label="Ejercicio ${i + 1}${exDone(unit, ex) ? ', hecho' : ''}">${exDone(unit, ex) ? '✓' : i + 1}</a></li>`).join('')}</ol>
+    ${list.map((ex, i) => `<section class="lesson-sec ex-sec${exDone(unit, ex) ? ' is-done' : ''}" id="ex-${esc(ex.id)}">
+      <span class="ex-sec__count">Ejercicio ${i + 1} de ${list.length}${exDone(unit, ex) ? ' · <b>Hecho ✓</b>' : sets(unit, ex.id).size ? ` · ${sets(unit, ex.id).size} de ${ex.items.length}` : ''}</span>
+      <h3 class="lesson-sec__title" tabindex="-1">${esc(ex.title)}</h3>
+      <ol class="ex-list">${ex.items.map((item, j) => renderItem(unit, ex, item, j)).join('')}</ol>
       ${sets(unit, ex.id).size ? `<button class="btn-secondary" type="button" data-reset="${esc(ex.id)}">Repetir este ejercicio</button>` : ''}
     </section>`).join('')}
-    ${finished ? `<section class="panel lesson-block lesson-result"><h2 class="panel__title">Resultado: ${right} de ${total}</h2>
+    ${finished ? `<section class="lesson-result"><h3 class="lesson-sec__title">Resultado: ${right} de ${total}</h3>
       <p>${right / total >= 0.9 ? 'Unidad dominada. Ya está guardada en tu progreso.' : 'Unidad completada y guardada en tu progreso. Puedes repetir los ejercicios en los que has fallado.'}</p></section>` : ''}`;
 }
+
+const PARTS = [
+  { id: 'aprende', n: 1, title: 'Aprende', color: 'var(--sky)' },
+  { id: 'vocabulario', n: 2, title: 'Vocabulario', color: 'var(--mint)' },
+  { id: 'practica', n: 3, title: 'Practica', color: 'var(--lilac)' },
+];
+const partHead = (p, sub) => `<header class="part__head" style="--part:${p.color}"><span class="part__num">${p.n}</span><div><h2 class="part__title" tabindex="-1">${p.title}</h2>${sub ? `<p class="part__sub">${sub}</p>` : ''}</div></header>`;
 
 export function renderLesson(unit, lesson, status) {
   if (!lesson) return '';
@@ -109,12 +131,33 @@ export function renderLesson(unit, lesson, status) {
       ${voices.length ? `<p>Audio generado con Kokoro-82M (licencia Apache 2.0), voces ${esc(voices.join(' y '))}.</p>` : ''}
     </details>` : '';
   const badge = status ? `<span class="state__tag">${{ started: 'Empezada', completed: 'Completada', mastered: 'Dominada' }[status]}</span>` : '';
+  const exs = lesson.exercises || [];
+  const doneCount = exs.filter((ex) => exDone(unit, ex)).length;
+  const nav = `<nav class="lesson-nav" aria-label="Partes de la lección">${PARTS.map((p) => `<a class="lesson-nav__link" href="#part-${p.id}" data-jump="part-${p.id}" style="--part:${p.color}"><span class="lesson-nav__num">${p.n}</span><span class="lesson-nav__label">${p.title}</span>${p.id === 'practica' && exs.length ? `<span class="lesson-nav__count">${doneCount}/${exs.length}</span>` : ''}</a>`).join('')}</nav>`;
   return `<div class="lesson-voice">${voiceNotice(lesson)}</div>
-    <section class="panel lesson-block"><span class="panel__title">Objetivo ${badge}</span><p>${esc(lesson.goal)}</p></section>
-    ${(lesson.sections || []).map(renderSection).join('')}
-    ${renderVocabulary(lesson.vocabulary)}
-    ${renderExercises(unit, lesson.exercises)}
+    <section class="panel lesson-goal"><span class="panel__title">Objetivo ${badge}</span><p>${esc(lesson.goal)}</p></section>
+    ${nav}
+    <section class="part" id="part-aprende" style="--part:${PARTS[0].color}">${partHead(PARTS[0], `${(lesson.sections || []).length} apartados`)}
+      <div class="part__body">${(lesson.sections || []).map((sec, i) => renderSection(sec, i + 1)).join('')}</div></section>
+    <section class="part" id="part-vocabulario" style="--part:${PARTS[1].color}">${partHead(PARTS[1], `${(lesson.vocabulary || []).length} palabras`)}
+      <div class="part__body"><section class="lesson-sec">${renderVocabulary(lesson.vocabulary)}</section></div></section>
+    <section class="part" id="part-practica" style="--part:${PARTS[2].color}">${partHead(PARTS[2], `${exs.length} ejercicios · ${doneCount} ${doneCount === 1 ? 'hecho' : 'hechos'}`)}
+      <div class="part__body">${renderExercises(unit, exs)}</div></section>
     ${sources}`;
+}
+
+// Index: marks the part on screen and jumps to a part or an exercise.
+function bindNav(box) {
+  const links = [...box.querySelectorAll('.lesson-nav__link')];
+  const parts = links.map((l) => box.querySelector('#' + l.dataset.jump)).filter(Boolean);
+  const mark = () => {
+    const navH = (box.querySelector('.lesson-nav')?.getBoundingClientRect().bottom || 0) + 24;
+    let current = parts[0];
+    for (const p of parts) if (p.getBoundingClientRect().top <= navH) current = p;
+    links.forEach((l) => (l.dataset.jump === current?.id ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current')));
+  };
+  mark();
+  return mark;
 }
 
 // Fills #lesson once the lesson arrives and keeps it interactive without re-rendering the app.
@@ -128,12 +171,16 @@ export async function bindLesson(root, unit) {
   root.querySelectorAll('[data-lesson-placeholder]').forEach((n) => n.remove());
   let status = await getUnitProgress(unit);
   if (!status) { await saveUnitProgress(unit, 'started'); status = 'started'; }
+  let markNav = () => {};
   const draw = (focusSel) => {
     if (!box.isConnected) return;
     box.innerHTML = renderLesson(unit, lesson, status);
+    markNav = bindNav(box);
     if (focusSel) box.querySelector(focusSel)?.focus();
   };
   draw();
+  const onScroll = () => { if (!box.isConnected) { window.removeEventListener('scroll', onScroll); return; } markNav(); };
+  window.addEventListener('scroll', onScroll, { passive: true });
   const stopVoices = onVoicesChange(() => { if (box.isConnected) box.querySelector('.lesson-voice').innerHTML = voiceNotice(lesson); else stopVoices(); });
 
   // Recorded or generated audio first; the device's voice only if a file is missing or cannot load.
@@ -177,6 +224,18 @@ export async function bindLesson(root, unit) {
   };
 
   box.addEventListener('click', (e) => {
+    const jump = e.target.closest('[data-jump]');
+    if (jump) {
+      // Hash links would change the app route: scroll instead, leaving room for the sticky index.
+      e.preventDefault();
+      const target = box.querySelector('#' + jump.dataset.jump);
+      const navH = box.querySelector('.lesson-nav')?.offsetHeight || 0;
+      if (target) {
+        window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - navH - 12, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        target.querySelector('h2, h3')?.focus({ preventScroll: true });
+      }
+      return;
+    }
     const say = e.target.closest('[data-say]');
     if (say) { playText(say.dataset.say, say.hasAttribute('data-slow'), say); return; }
     const opt = e.target.closest('.ex-opt');

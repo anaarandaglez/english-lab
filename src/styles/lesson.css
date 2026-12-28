@@ -51,3 +51,61 @@
 .lesson-sources p { margin: 8px 0 4px; }
 .lesson-sources a { color: inherit; }
 .vocab-example { font-size: 13px; }
+
+/* ---------- Lesson template: three numbered parts, sticky index, boxes (approved palette) ---------- */
+#lesson { gap: 16px; }
+.lesson-goal { flex: none; }
+
+.lesson-nav { position: sticky; top: 0; z-index: 15; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  padding: 8px 0; background: var(--paper); border-bottom: 1px solid var(--line-soft); }
+.lesson-nav__link { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-s);
+  border: 1px solid var(--line-soft); text-decoration: none; color: var(--ink); font-size: 15px; font-weight: 600; min-width: 0; }
+.lesson-nav__num { width: 26px; height: 26px; border-radius: 13px; background: var(--part); color: #111111; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.lesson-nav__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-nav__count { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
+.lesson-nav__link[aria-current='true'] { background: var(--part); border-color: var(--part); color: #111111; }
+.lesson-nav__link[aria-current='true'] .lesson-nav__count { color: #3A3A3A; }
+@media (max-width: 480px) { .lesson-nav__link { flex-direction: column; gap: 2px; font-size: 13px; padding: 6px 4px; min-height: 52px; justify-content: center; } .lesson-nav__num { width: 22px; height: 22px; font-size: 12px; } .lesson-nav__count { margin: 0; font-size: 11px; } }
+
+/* Each part: coloured header, then its sections. More space between sections than inside them. */
+.part { display: flex; flex-direction: column; gap: 28px; scroll-margin-top: 72px; margin-top: 12px; }
+.part__head { display: flex; align-items: center; gap: 16px; background: var(--part); color: #111111; border-radius: var(--radius-l); padding: 18px 20px; }
+.part__num { font-family: var(--serif); font-size: 44px; line-height: 1; width: 56px; height: 56px; border-radius: 28px; background: rgba(255, 255, 255, 0.6);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.part__title { font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1.05; margin: 0; }
+.part__sub { margin: 4px 0 0; font-size: 14px; color: #3A3A3A; }
+.part__body { display: flex; flex-direction: column; gap: 28px; }
+
+.lesson-sec { display: flex; flex-direction: column; gap: 12px; border-left: 4px solid var(--part); padding: 2px 0 2px 16px; scroll-margin-top: 72px; }
+.lesson-sec__title { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 1.15; margin: 0; display: flex; align-items: baseline; gap: 10px; }
+.lesson-sec__num { font-family: var(--sans, inherit); font-size: 14px; font-weight: 600; color: var(--muted); }
+
+/* One idea per block: text on the left, example and audio on the right (stacked on phones). */
+.idea { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: var(--radius-m); background: var(--paper); }
+.idea__text { margin: 0; line-height: 1.55; }
+.idea__side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.idea__example { font-family: var(--serif); font-size: 20px; }
+@media (min-width: 760px) { .idea { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; } .idea__side { justify-content: flex-end; } }
+
+.callout { display: flex; flex-direction: column; gap: 6px; border-radius: var(--radius-m); padding: 14px 16px; color: #111111; }
+.callout--key { background: var(--lime); }
+.callout--watch { background: var(--peach); }
+.callout__label { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.callout__body { display: grid; gap: 8px; }
+.callout__body p { margin: 0; font-size: 17px; line-height: 1.5; }
+.callout .audio__btn { background: rgba(255, 255, 255, 0.7); border-color: rgba(17, 17, 17, 0.25); color: #111111; }
+@media (min-width: 760px) { .callout__body { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; } }
+
+/* Practice: numbered exercises, done ones marked. */
+.ex-overview { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.ex-overview a { width: 40px; height: 40px; border-radius: 20px; border: 1px solid var(--line); display: flex; align-items: center; justify-content: center;
+  text-decoration: none; color: var(--ink); font-weight: 600; }
+.ex-overview a.is-done { background: var(--ok-bg); border-color: var(--ok-text); color: #111111; }
+.ex-sec__count { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ex-sec.is-done { border-left-color: var(--ok-text); }
+.ex-sec.is-done .ex-sec__count b { color: var(--ok-text); }
+.lesson-result { background: var(--lime); color: #111111; border-radius: var(--radius-l); padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.lesson-result p { margin: 0; }
+:root[data-theme='dark'] .ex-sec.is-done .ex-sec__count b { color: #B5D98A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .ex-sec.is-done .ex-sec__count b { color: #B5D98A; } }
