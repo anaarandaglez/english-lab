@@ -284,11 +284,6 @@
 
       // Custom templates (supabase/templates/*.html, Spanish, ?token_hash links) need custom SMTP in the
       // hosted project. Until then the local stack also uses the default emails, like production.
-        "recovery": {
-          "subject": "Nueva contraseña para English Lab",
-          "content_path": "./supabase/templates/recovery.html"
-        }
-      },
       // "template": {
       //   "invite": {
       //     "subject": "You have been invited",
