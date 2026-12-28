@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar en GitHub Pages (sin marcar solo comprueba y compila)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,13 +65,20 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-        run: npm run build && node scripts/check-public.mjs dist
+        run: |
+          case "$VITE_SUPABASE_URL" in https://*.supabase.co) echo "SUPABASE_URL: ok";; *) echo "SUPABASE_URL falta o no es una dirección de Supabase"; exit 1;; esac
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in sb_publishable_*) echo "SUPABASE_PUBLISHABLE_KEY: es una clave publicable";; *) echo "SUPABASE_PUBLISHABLE_KEY falta o no es una clave publicable"; exit 1;; esac
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$VITE_SUPABASE_URL/auth/v1/settings" -H "apikey: $VITE_SUPABASE_PUBLISHABLE_KEY")
+          echo "Supabase acepta la clave: HTTP $code"; [ "$code" = 200 ]
+          npm run build && node scripts/check-public.mjs dist
+          grep -q "$VITE_SUPABASE_URL" dist/assets/*.js && echo "La app compilada apunta a tu proyecto"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     environment:
       name: github-pages
