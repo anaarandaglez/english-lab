@@ -4,7 +4,19 @@ import { supabase } from '../lib/supabase.js';
 
 let cache = null;
 
-export function clearContentCache() { cache = null; }
+const lessons = new Map();
+export function clearContentCache() { cache = null; lessons.clear(); }
+
+// The lesson of one unit, or null if it is not written yet.
+export async function loadLesson(unitCode) {
+  if (lessons.has(unitCode)) return lessons.get(unitCode);
+  const { data, error } = await supabase.schema('content').from('lessons').select('unit_code, version, body, sources').eq('unit_code', unitCode);
+  if (error) throw error;
+  const row = data?.[0];
+  const lesson = row ? { ...row.body, unit_code: row.unit_code, version: row.version, sources: row.sources || [] } : null;
+  lessons.set(unitCode, lesson);
+  return lesson;
+}
 
 export async function loadSyllabus() {
   if (cache) return cache;

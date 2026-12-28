@@ -61,3 +61,5 @@
   :root:not([data-theme]) .level[aria-current='page'], :root:not([data-theme]) .chip[aria-pressed='true'] { background: #F2F2F2; color: #111111; border-color: #F2F2F2; }
   :root:not([data-theme]) .btn-primary { background: #F2F2F2; color: #111111; }
 }
+
+.auth__logo { display: block; width: 56px; height: 56px; margin-bottom: 14px; }

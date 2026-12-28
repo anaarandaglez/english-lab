@@ -64,7 +64,7 @@ export function renderAuth() {
   return `<main class="auth" id="main">
     <section class="hero auth__hero" style="background:var(--lime)">
       <div class="hero__art"><img src="${art('sections/welcome.svg')}" alt="" width="220" height="165"></div>
-      <div class="hero__body"><span class="hero__kicker">British English · A1–C1</span><h1 class="hero__title" tabindex="-1">English Lab</h1></div>
+      <div class="hero__body"><img class="auth__logo" src="./brand/logo.png" alt="" width="56" height="56"><span class="hero__kicker">British English · A1–C1</span><h1 class="hero__title" tabindex="-1">English Lab</h1></div>
     </section>
     <section class="auth__panel">${body()}</section>
   </main>`;

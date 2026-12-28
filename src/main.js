@@ -24,6 +24,8 @@ import { renderPath, bindPath } from './screens/path.js';
 import { renderModule, renderUnit } from './screens/module.js';
 import { renderSection } from './screens/section.js';
 import { renderSettings, bindSettings } from './screens/settings.js';
+import { bindLesson } from './screens/lesson.js';
+import './styles/lesson.css';
 
 const app = document.getElementById('app');
 let mode = null; // 'auth' | 'app'
@@ -69,6 +71,7 @@ async function renderApp({ keepFocus, keepScroll } = {}) {
   if (route.name === 'today') bindToday(screen, rerender);
   if (route.name === 'path') bindPath(screen, rerender);
   if (route.name === 'settings') bindSettings(screen, rerender);
+  if (route.name === 'unit') bindLesson(screen, route.code);
 
   const key = navKey(route);
   markCurrent(document, key);

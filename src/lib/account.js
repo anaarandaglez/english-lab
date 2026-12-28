@@ -23,9 +23,12 @@ const emit = () => state.listeners.forEach((fn) => fn(state));
 export const onChange = (fn) => { state.listeners.add(fn); return () => state.listeners.delete(fn); };
 export const current = () => state;
 
+const pick = (from, keys) => Object.fromEntries(Object.keys(keys).filter((k) => k in from).map((k) => [k, from[k]]));
 async function send(change) {
   const app = supabase.schema('app');
-  const { error } = await app.from(change.table).upsert(change.row);
+  // A change queued offline by an older version may hold a time that no longer exists (25, 45).
+  const row = change.table === 'settings' ? { ...change.row, ...pick(sanitise(change.row), change.row) } : change.row;
+  const { error } = await app.from(change.table).upsert(row);
   if (error) { if (/JWT|401|403/.test(error.message)) return false; throw error; }
   return true;
 }
@@ -197,4 +200,38 @@ export async function importMyData(json) {
     if (error) throw new Error(friendly(error));
   }
   return { units: units.length };
+}
+
+// Progress per unit: started → completed → mastered (never goes back down).
+const RANK = { started: 1, completed: 2, mastered: 3 };
+const progress = new Map();
+export async function getUnitProgress(unitCode) {
+  const user = state.session?.user;
+  if (!user) return null;
+  const key = `${user.id}:${unitCode}`;
+  if (progress.has(key)) return progress.get(key);
+  const local = localCopy.get(user.id, 'progress')?.[unitCode] || null;
+  try {
+    const { data, error } = await supabase.schema('app').from('unit_progress').select('status').eq('unit_code', unitCode);
+    if (error) throw error;
+    const server = data?.[0]?.status || null;
+    const best = (RANK[local] || 0) > (RANK[server] || 0) ? local : server;
+    progress.set(key, best);
+    return best;
+  } catch {
+    return local;
+  }
+}
+
+export async function saveUnitProgress(unitCode, status) {
+  const user = state.session?.user;
+  if (!user || !RANK[status]) return;
+  const key = `${user.id}:${unitCode}`;
+  const known = progress.get(key) ?? (await getUnitProgress(unitCode));
+  if ((RANK[known] || 0) >= RANK[status]) return;
+  progress.set(key, status);
+  localCopy.set(user.id, 'progress', { ...(localCopy.get(user.id, 'progress') || {}), [unitCode]: status });
+  state.outbox.enqueue({ table: 'unit_progress', match: key, row: { user_id: user.id, unit_code: unitCode, status } });
+  const left = await state.outbox.flush();
+  state.offline = left > 0;
 }

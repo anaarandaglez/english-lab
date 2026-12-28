@@ -21,10 +21,13 @@ describe('access code', () => {
 
 describe('settings', () => {
   it('keeps only values the database accepts', () => {
-    expect(sanitise({ daily_minutes: 30, theme: 'neon', interests: ['music', 'hacking', 'music'], audio_rate: 9, text_size: 'huge' }))
+    expect(sanitise({ daily_minutes: -5, theme: 'neon', interests: ['music', 'hacking', 'music'], audio_rate: 9, text_size: 'huge' }))
       .toEqual({ ...DEFAULTS, interests: ['music'] });
-    expect(sanitise({ daily_minutes: '45', theme: 'dark', audio_rate: 0.75, voice_accent: 'us', notifications_enabled: true }))
-      .toMatchObject({ daily_minutes: 45, theme: 'dark', audio_rate: 0.75, voice_accent: 'us', notifications_enabled: true });
+    expect(sanitise({ daily_minutes: '15', theme: 'dark', audio_rate: 0.75, voice_accent: 'us', notifications_enabled: true }))
+      .toMatchObject({ daily_minutes: 15, theme: 'dark', audio_rate: 0.75, voice_accent: 'us', notifications_enabled: true });
+    // Old options move to the closest current one; the default is 20.
+    expect([10, 15, 20, 25, 30, 45].map((m) => sanitise({ daily_minutes: m }).daily_minutes)).toEqual([10, 15, 20, 30, 30, 30]);
+    expect(sanitise({}).daily_minutes).toBe(20);
   });
 });
 

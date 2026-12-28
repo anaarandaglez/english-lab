@@ -22,11 +22,12 @@ export function renderUnit(route, syllabus) {
   const prev = m.units[i - 1], next = m.units[i + 1];
   return `${crumbs([['Learning Path', 'path/' + u.level], [m.code, 'module/' + m.code], [`U${u.number}`]])}
   ${hero({ bg: 'var(--lilac)', kicker: `${u.code} · ${m.title}`, title: u.title, illustration: u.illustration })}
-  ${stateCard({
+  <div id="lesson" data-unit="${esc(u.code)}"></div>
+  <div data-lesson-placeholder hidden>${stateCard({
     tag: 'MVP 5',
     title: 'La lección de esta unidad llega en el MVP 5',
     text: 'Aquí irán la explicación breve, los ejercicios con corrección explicada y el apartado «Saber más», que es opcional.',
-  })}
+  })}</div>
   <div class="panels">
     ${prev ? `<a class="btn-secondary" href="${href('unit/' + prev.code)}">← U${prev.number} · ${esc(prev.title)}</a>` : ''}
     ${next ? `<a class="btn-secondary" href="${href('unit/' + next.code)}" style="margin-left:auto">U${next.number} · ${esc(next.title)} →</a>` : ''}

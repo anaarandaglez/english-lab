@@ -1,6 +1,6 @@
 import { hero, stateCard, esc } from '../ui/components.js';
 import { current, saveSettings, saveProfile, signOut, updatePassword, exportMyData, importMyData } from '../lib/account.js';
-import { INTERESTS } from '../lib/settings.js';
+import { INTERESTS, TIMES } from '../lib/settings.js';
 
 let status = null;
 
@@ -28,7 +28,7 @@ export function renderSettings() {
 
   <section class="panel settings-block">
     <h2 class="panel__title">Estudio</h2>
-    ${group('daily_minutes', 'Tiempo diario', [[10, '10 min'], [25, '25 min'], [45, '45 min']], s.daily_minutes)}
+    ${group('daily_minutes', 'Tiempo diario', TIMES.map((t) => [t, `${t} min`]), s.daily_minutes)}
     <fieldset class="choice"><legend>Intereses</legend><p class="note">Eligen los temas de textos, ejemplos y práctica.</p><div class="chips chips--wrap">
       ${INTERESTS.map(([k, t]) => `<button class="chip" type="button" data-interest="${k}" aria-pressed="${s.interests.includes(k)}">${esc(t)}</button>`).join('')}
     </div></fieldset>

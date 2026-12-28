@@ -18,6 +18,7 @@ insert into app_private.access_codes (code_sha256) values (encode(extensions.dig
 insert into content.levels values ('A1', 1) on conflict do nothing;
 insert into content.modules values ('A1.M00', 'A1', 0, 'Test module', 'alex', 0) on conflict do nothing;
 insert into content.units values ('A1.M00.U1', 'A1.M00', 1, 'Test unit') on conflict do nothing;
+insert into content.lessons (unit_code, body) values ('A1.M00.U1', '{"test": true}') on conflict do nothing;
 
 -- ---------------------------------------------------------------- Ana signed in
 set local role authenticated;
@@ -27,11 +28,13 @@ insert into app.settings (user_id) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
 insert into app.unit_progress (user_id, unit_code) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'A1.M00.U1');
 select t.ok(t.fails($$insert into app.profiles (id) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$$), 'cannot create a profile for someone else');
 select t.ok(t.fails($$insert into app.unit_progress (user_id, unit_code) values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','A1.M00.U1')$$), 'cannot write progress for someone else');
-select t.ok(t.fails($$update app.settings set daily_minutes = 30$$), 'invalid daily minutes rejected');
+select t.ok(t.fails($$update app.settings set daily_minutes = 25$$), 'invalid daily minutes rejected');
 select t.ok(t.fails($$update app.settings set interests = array['hacking']$$), 'unknown interests rejected');
 update app.settings set theme = 'dark', interests = array['music','travel'];
 select t.ok((select count(*) from content.units) >= 1, 'signed-in user reads course content');
 select t.ok(t.fails($$insert into content.units values ('A1.M00.U9','A1.M00',9,'x')$$), 'signed-in user cannot change content');
+select t.ok((select count(*) from content.lessons) >= 1, 'signed-in user reads lessons');
+select t.ok(t.fails($$update content.lessons set body = '{}'$$) or not exists (select 1 from content.lessons where body = '{}'), 'signed-in user cannot change lessons');
 select t.ok(t.fails($$select * from app_private.access_codes$$), 'access codes are not readable');
 select t.ok(t.fails($$select * from auth.users$$), 'auth.users is not readable');
 select t.ok(t.fails($$select app_private.before_user_created('{}'::jsonb)$$), 'the hook cannot be called by users');
@@ -56,6 +59,7 @@ select t.ok((select count(*) from app.unit_progress where user_id = 'aaaaaaaa-aa
 set local role anon;
 select t.ok(t.fails($$select * from app.profiles$$), 'anonymous cannot read profiles');
 select t.ok(t.fails($$select * from content.units$$), 'anonymous cannot read course content');
+select t.ok(t.fails($$select * from content.lessons$$), 'anonymous cannot read lessons');
 select t.ok(t.fails($$select app.forget_signup_code()$$), 'anonymous cannot call account functions');
 reset role;
 

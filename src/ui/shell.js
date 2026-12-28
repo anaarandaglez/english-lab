@@ -21,7 +21,7 @@ export function renderShell() {
   </nav>`;
 
   const rail = `<nav class="rail" aria-label="Navegación principal">
-    <a class="rail__brand" href="${href('today')}" aria-label="English Lab, Today">EL</a>
+    <a class="rail__brand" href="${href('today')}" aria-label="English Lab, Today"><img src="./brand/logo.png" alt="" width="36" height="36"></a>
     ${PRIMARY.map((k) => link(k, 'rail__link', `${icon(k)}<span>${esc(SECTIONS[k].short)}</span>`)).join('')}
     <button class="rail__more" type="button" data-open-menu aria-expanded="false" aria-controls="menu">${icon('more')}<span>Todo</span></button>
   </nav>`;

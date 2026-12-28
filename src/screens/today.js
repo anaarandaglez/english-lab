@@ -1,7 +1,7 @@
 import { hero, stateCard, esc } from '../ui/components.js';
 import { current, saveSettings } from '../lib/account.js';
+import { TIMES } from '../lib/settings.js';
 
-const TIMES = [10, 25, 45];
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 export function renderToday() {
