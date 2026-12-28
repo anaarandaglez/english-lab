@@ -109,3 +109,29 @@
 .lesson-result p { margin: 0; }
 :root[data-theme='dark'] .ex-sec.is-done .ex-sec__count b { color: #B5D98A; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .ex-sec.is-done .ex-sec__count b { color: #B5D98A; } }
+
+/* Number cards: like the letters, a little wider for the words. */
+.letters.cards { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.card span { font-size: 14px; }
+
+/* Dialogue: who speaks, the line, its translation and audio. */
+.dialogue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dialogue__line { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: var(--radius-m); }
+.dialogue__line .audio { grid-column: 2; }
+.dialogue__who { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; color: #111111; }
+.dialogue__line--emma .dialogue__who { background: var(--peach); }
+.dialogue__line--george .dialogue__who { background: var(--sky); }
+.dialogue__text { display: flex; flex-direction: column; gap: 2px; }
+.dialogue__text b { font-weight: 600; }
+.dialogue__text small { color: var(--muted); font-size: 14px; }
+.dialogue__all[aria-busy='true'] { opacity: 0.6; }
+@media (min-width: 760px) { .dialogue__line { grid-template-columns: 80px 1fr auto; align-items: center; } .dialogue__line .audio { grid-column: auto; } }
+
+/* Word order exercise. */
+.order { display: flex; flex-direction: column; gap: 10px; }
+.order__built { min-height: 54px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
+.order__hint { color: var(--muted); font-size: 14px; padding: 0 4px; }
+.order .chip { flex: 0 0 auto; max-width: none; padding: 0 14px; }
+.order__built .chip { background: var(--soft); }
+.order__actions { display: flex; gap: 8px; }
+.order__actions .btn-secondary[disabled] { opacity: 0.5; cursor: default; }

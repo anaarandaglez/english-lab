@@ -13,6 +13,10 @@ const sets = (unit, ex) => {
   return answers.get(k);
 };
 const norm = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+// Numbers typed with spaces or hyphens (0161 496 0012) count as the same digits.
+const sameAnswer = (want, got) => norm(want) === norm(got) || (/^\d+$/.test(want) && want === String(got).replace(/[\s-]/g, ''));
+const picks = new Map(); // `${unit}:${exercise}:${item}` -> indices of the words chosen so far
+const orderPicks = (unit, ex, i) => { const k = `${unit}:${ex}:${i}`; if (!picks.has(k)) picks.set(k, []); return picks.get(k); };
 
 // Audio of the lesson being drawn: a text whose audio did not pass the check gets no audio button.
 let audioMap = null;
@@ -45,6 +49,16 @@ function renderSection(sec, n) {
     extra = `<div class="letters">${sec.letters.map((l) => `<button class="letter" type="button" data-say="${esc(l.say || l.letter)}" aria-label="${esc(l.letter)}, ${esc(l.ipa)}"><b>${esc(l.letter)}</b><span>${esc(l.ipa)}</span></button>`).join('')}</div>
       ${audioMap?.['A, B, C'] || !audioMap ? `<div class="idea"><p class="idea__text">Para oír letras seguidas, más despacio:</p><div class="idea__side"><span class="idea__example" lang="en-GB">A, B, C</span>${play('A, B, C', 'Escuchar A, B, C')}</div></div>` : ''}`;
   }
+  if (sec.cards) {
+    extra = `<div class="letters cards">${sec.cards.map((c) => `<button class="letter card" type="button" data-say="${esc(c.say || c.small)}" aria-label="${esc(c.big)}, ${esc(c.small)}"><b>${esc(c.big)}</b><span lang="en-GB">${esc(c.small)}</span></button>`).join('')}</div>`;
+  }
+  if (sec.dialogue) {
+    extra = `<ol class="dialogue">${sec.dialogue.map((l) => `<li class="dialogue__line dialogue__line--${l.who === 'Emma' ? 'emma' : 'george'}">
+      <span class="dialogue__who">${esc(l.who)}</span>
+      <span class="dialogue__text"><b lang="en-GB">${esc(l.en)}</b>${l.es ? `<small>${esc(l.es)}</small>` : ''}</span>
+      ${play(l.say || l.en, `Escuchar a ${l.who}`)}</li>`).join('')}</ol>
+      ${sec.dialogue.every((l) => !audioMap || audioMap[l.say || l.en]) ? `<button class="btn-secondary dialogue__all" type="button" data-dialogue="${esc(sec.id)}">${icon('audio', 18)} Escuchar el diálogo entero</button>` : ''}`;
+  }
   if (sec.groups) {
     extra = `<ul class="sound-groups">${sec.groups.map((g) => `<li><span class="sound-groups__ipa">${esc(g.sound)}</span><span class="sound-groups__letters">${g.letters.map(esc).join(' · ')}</span>${play(g.letters.length > 1 ? g.letters.join(', ') : g.letters[0], `Escuchar ${g.letters.join(', ')}`)}</li>`).join('')}</ul>`;
   }
@@ -74,7 +88,15 @@ function renderItem(unit, ex, item, i) {
   const prompt = item.prompt ? `<p class="ex-item__prompt">${esc(item.prompt).replace(/\n/g, '<br>')}</p>` : '';
   const listen = item.say ? play(item.say) : '';
   let control;
-  if (ex.type === 'listen_type') {
+  if (ex.type === 'order') {
+    const picked = orderPicks(unit, ex.id, i);
+    const built = done ? done.value.split(' ') : picked.map((k) => item.words[k]);
+    control = `<div class="order" data-ex="${esc(ex.id)}" data-i="${i}">
+      <div class="order__built" aria-label="Tu frase">${built.length ? built.map((w, k) => `<button class="chip order__word" type="button" ${done ? 'disabled' : `data-order-remove="${k}"`} lang="en-GB">${esc(w)}</button>`).join('') : '<span class="order__hint">Toca las palabras en orden</span>'}</div>
+      ${done ? '' : `<div class="order__pool chips chips--wrap">${item.words.map((w, k) => picked.includes(k) ? '' : `<button class="chip order__word" type="button" data-order-pick="${k}" lang="en-GB">${esc(w)}</button>`).join('')}</div>
+      <div class="order__actions"><button class="btn-secondary" type="button" data-order-check ${picked.length === item.words.length ? '' : 'disabled'}>Comprobar</button>${picked.length ? '<button class="btn-secondary" type="button" data-order-clear>Borrar</button>' : ''}</div>`}
+    </div>`;
+  } else if (ex.type === 'listen_type') {
     control = `<form class="ex-type" data-ex="${esc(ex.id)}" data-i="${i}">
       <input class="ex-type__input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en" aria-label="Tu respuesta" value="${esc(done?.value || '')}" ${done ? 'disabled' : ''}>
       ${done ? '' : '<button class="btn-secondary" type="submit">Comprobar</button>'}
@@ -87,7 +109,8 @@ function renderItem(unit, ex, item, i) {
     }).join('')}</div>`;
   }
   const answer = ex.type === 'listen_type' ? item.answers[0] : item.answer;
-  const feedback = done ? `<p class="form-msg ${done.ok ? 'form-msg--ok' : 'form-msg--error'}" role="status">${done.ok ? 'Correcto.' : `No es correcto. La respuesta es <b lang="en-GB">${esc(answer)}</b>.`} ${esc(item.why || '')}</p>` : '';
+  const prettyAnswer = /^\d{9,}$/.test(answer) ? answer.replace(/^(\d{3,4})(\d{3,4})(\d{4})$/, '$1 $2 $3') : answer;
+  const feedback = done ? `<p class="form-msg ${done.ok ? 'form-msg--ok' : 'form-msg--error'}" role="status">${done.ok ? 'Correcto.' : `No es correcto. La respuesta es <b lang="en-GB">${esc(prettyAnswer)}</b>.`} ${esc(item.why || '')}</p>` : '';
   return `<li class="ex-item">${listen}${prompt}${control}${feedback}</li>`;
 }
 
@@ -203,6 +226,22 @@ export async function bindLesson(root, unit) {
     if (!speak(text, { slow })) box.querySelector('.lesson-voice').innerHTML = voiceNotice(null) || '<p class="form-msg form-msg--warn">No se ha podido reproducir el audio. Comprueba la conexión y vuelve a probar.</p>';
   };
 
+  // Whole dialogue: each line in turn (George and Emma), with a short pause between lines.
+  const playSequence = async (texts, button) => {
+    button.setAttribute('aria-busy', 'true');
+    try {
+      for (const t of texts) {
+        const files = lesson.audio?.[t];
+        if (!files) continue;
+        const url = await loadAudio(files.normal);
+        player?.pause();
+        player = new Audio(url);
+        await new Promise((resolve) => { player.onended = resolve; player.onerror = resolve; player.play().catch(resolve); });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    } catch { /* stop quietly */ } finally { button.removeAttribute('aria-busy'); }
+  };
+
   const finish = async () => {
     const all = lesson.exercises.every((ex) => sets(unit, ex.id).size === ex.items.length);
     if (!all) return;
@@ -217,7 +256,8 @@ export async function bindLesson(root, unit) {
     const ex = lesson.exercises.find((e) => e.id === exId);
     const item = ex?.items[Number(i)];
     if (!item || sets(unit, exId).has(Number(i))) return;
-    const ok = ex.type === 'listen_type' ? item.answers.some((a) => norm(a) === norm(value)) : value === item.answer;
+    const ok = ex.type === 'listen_type' ? item.answers.some((a) => sameAnswer(a, value))
+      : ex.type === 'order' ? norm(value) === norm(item.answer) : value === item.answer;
     sets(unit, exId).set(Number(i), { value, ok });
     draw(`#ex-${CSS.escape(exId)} .ex-item:nth-child(${Number(i) + 1}) .form-msg`);
     finish();
@@ -238,10 +278,32 @@ export async function bindLesson(root, unit) {
     }
     const say = e.target.closest('[data-say]');
     if (say) { playText(say.dataset.say, say.hasAttribute('data-slow'), say); return; }
+    const order = e.target.closest('.order');
+    if (order) {
+      const exId = order.dataset.ex, i = Number(order.dataset.i);
+      const ex = lesson.exercises.find((x) => x.id === exId), item = ex?.items[i];
+      const chosen = orderPicks(unit, exId, i);
+      const pick = e.target.closest('[data-order-pick]'), remove = e.target.closest('[data-order-remove]');
+      if (pick) { chosen.push(Number(pick.dataset.orderPick)); draw(`#ex-${CSS.escape(exId)} .ex-item:nth-child(${i + 1}) .order__pool button, #ex-${CSS.escape(exId)} .ex-item:nth-child(${i + 1}) [data-order-check]`); return; }
+      if (remove) { chosen.splice(Number(remove.dataset.orderRemove), 1); draw(`#ex-${CSS.escape(exId)} .ex-item:nth-child(${i + 1}) .order__pool button`); return; }
+      if (e.target.closest('[data-order-clear]')) { chosen.length = 0; draw(`#ex-${CSS.escape(exId)} .ex-item:nth-child(${i + 1}) .order__pool button`); return; }
+      if (e.target.closest('[data-order-check]') && item && chosen.length === item.words.length) {
+        const value = chosen.map((k) => item.words[k]).join(' ');
+        chosen.length = 0;
+        answer(exId, i, value);
+      }
+      return;
+    }
+    const all = e.target.closest('[data-dialogue]');
+    if (all) {
+      const sec = lesson.sections.find((x) => x.id === all.dataset.dialogue);
+      playSequence((sec?.dialogue || []).map((l) => l.say || l.en), all);
+      return;
+    }
     const opt = e.target.closest('.ex-opt');
     if (opt && !opt.disabled) { answer(opt.dataset.ex, opt.dataset.i, opt.dataset.value); return; }
     const reset = e.target.closest('[data-reset]');
-    if (reset) { sets(unit, reset.dataset.reset).clear(); draw(`#ex-${CSS.escape(reset.dataset.reset)} h3`); }
+    if (reset) { [...picks.keys()].filter((k) => k.startsWith(`${unit}:${reset.dataset.reset}:`)).forEach((k) => picks.delete(k)); sets(unit, reset.dataset.reset).clear(); draw(`#ex-${CSS.escape(reset.dataset.reset)} h3`); }
   });
   box.addEventListener('submit', (e) => {
     const form = e.target.closest('.ex-type');
