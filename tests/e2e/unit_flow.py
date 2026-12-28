@@ -91,7 +91,10 @@ with sync_playwright() as p:
     pg.locator('.letter', has_text=last_letter).first.click(); pg.wait_for_timeout(500)
     ok(len(pg.evaluate('window.__played')) == 1 and pg.evaluate('window.__spoken.length') == 0, f"letters play the recorded/generated file, not the browser voice ({pg.evaluate('[window.__played.length, window.__spoken.length]')})")
     ok(audio_keys and audio_keys[-1] == body['audio'][last_letter]['normal'], f'the right file is loaded for {last_letter} ({audio_keys[-1:]})')
-    ok(all((pg.locator(f'[data-say="{t}"]').count() > 0) == (t in body['audio']) for t in [w['en'] for w in body['vocabulary']]), 'only audio that passed the check has a button')
+    vocab_says = [w['example']['say'] if w.get('example') else w['en'] for w in body['vocabulary']]
+    ok(all((pg.locator(f'[data-say="{t}"]').count() > 0) == (t in body['audio']) for t in vocab_says), 'only audio that passed the check has a button')
+    ex_words = [w for w in body['vocabulary'] if w.get('example')]
+    ok(all(pg.is_visible(f'text={w["example"]["show"]}') for w in ex_words), f'vocabulary «at»/«dot» show their example email ({len(ex_words)})')
     pg.click('#sec-groups .audio__btn--slow >> nth=0'); pg.wait_for_timeout(500)
     ok(audio_keys[-1].endswith('-slow.mp3'), f'the slow button loads the slow version ({audio_keys[-1]})')
     anon = pg.evaluate("fetch('%s/rest/v1/audio?select=key&key=eq.' + encodeURIComponent('%s'), {headers: {apikey: 'x', 'Accept-Profile': 'content'}}).then(r => r.status)" % (API, body['audio'][last_letter]['normal']))
@@ -149,7 +152,7 @@ with sync_playwright() as p:
     pg.goto(APP + '#/unit/A1.M00.U1'); pg.wait_for_timeout(1500)
     pg.locator('.letter').first.click(); pg.wait_for_timeout(5000)
     ok(pg.evaluate('window.__spoken.length') == 0, 'the American voice is never used as a fallback')
-    ok('voz británica' in pg.inner_text('.lesson-voice'), f"without the file and without a British voice, the unit says so ({pg.inner_text('.lesson-voice')[:80]!r})")
+    ok('No se ha podido cargar el audio' in pg.inner_text('.lesson-voice'), f"a letter never falls back to the browser voice; the unit says the audio did not load ({pg.inner_text('.lesson-voice')[:80]!r})")
     pg.set_viewport_size({'width': 390, 'height': 844}); pg.wait_for_timeout(300)
     pg.screenshot(path='/tmp/u-07-unit-mobile-novoice.png')
     ctx.close()

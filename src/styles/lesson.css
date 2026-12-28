@@ -50,3 +50,4 @@
 .audio__btn[aria-busy='true'] { opacity: 0.55; }
 .lesson-sources p { margin: 8px 0 4px; }
 .lesson-sources a { color: inherit; }
+.vocab-example { font-size: 13px; }

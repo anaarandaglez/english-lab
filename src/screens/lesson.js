@@ -51,7 +51,10 @@ function renderSection(sec) {
 function renderVocabulary(list = []) {
   if (!list.length) return '';
   return `<section class="panel lesson-block"><h2 class="panel__title">Vocabulario</h2>
-    <ul class="examples">${list.map((w) => `<li>${play(w.en)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small></span></li>`).join('')}</ul>
+    <ul class="examples">${list.map((w) => w.example
+      // «at», «dot»: the button reads a whole example email, shown next to the word.
+      ? `<li>${play(w.example.say, `Escuchar el ejemplo ${w.example.show}`)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small><small class="vocab-example">Ejemplo: <span lang="en-GB">${esc(w.example.show)}</span></small></span></li>`
+      : `<li>${play(w.en)}<span><b lang="en-GB">${esc(w.en)}</b><small>${esc(w.es)}</small></span></li>`).join('')}</ul>
   </section>`;
 }
 
@@ -103,7 +106,7 @@ export function renderLesson(unit, lesson, status) {
       ${(lesson.sources || []).length ? `<p>Pronunciación:</p><ul>${lesson.sources.map((s) => `<li>${esc(s.what)}: ${esc(s.where)}</li>`).join('')}</ul>` : ''}
       ${credits.length ? `<p>Grabaciones de letras de Wikimedia Commons, recortadas, con el volumen igualado y con versión lenta (las adaptaciones mantienen la licencia de cada original):</p>
         <ul>${credits.map((c) => `<li>${esc(c.text)}: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.file.replace('File:', ''))}</a>, ${esc(c.author || 'autor no indicado')}, ${c.licence_url ? `<a href="${esc(c.licence_url)}" target="_blank" rel="noopener">${esc(c.licence)}</a>` : esc(c.licence)}</li>`).join('')}</ul>` : ''}
-      ${voices.length ? `<p>El resto del audio está generado con Kokoro-82M (licencia Apache 2.0), voces ${esc(voices.join(' y '))}.</p>` : ''}
+      ${voices.length ? `<p>Audio generado con Kokoro-82M (licencia Apache 2.0), voces ${esc(voices.join(' y '))}.</p>` : ''}
     </details>` : '';
   const badge = status ? `<span class="state__tag">${{ started: 'Empezada', completed: 'Completada', mastered: 'Dominada' }[status]}</span>` : '';
   return `<div class="lesson-voice">${voiceNotice(lesson)}</div>
@@ -148,6 +151,8 @@ export async function bindLesson(root, unit) {
         return;
       } catch { /* fall back to the device voice */ } finally { button.removeAttribute('aria-busy'); }
     }
+    // Letters only ever sound with George's voice: never the browser's.
+    if (/^[A-Z]$/.test(text)) { box.querySelector('.lesson-voice').innerHTML = '<p class="form-msg form-msg--warn">No se ha podido cargar el audio. Comprueba la conexión y vuelve a probar.</p>'; return; }
     if (!speak(text, { slow })) box.querySelector('.lesson-voice').innerHTML = voiceNotice(null) || '<p class="form-msg form-msg--warn">No se ha podido reproducir el audio. Comprueba la conexión y vuelve a probar.</p>';
   };
 
