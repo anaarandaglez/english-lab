@@ -40,6 +40,9 @@ with sync_playwright() as p:
             ok(max(boxes) <= 2, f'{tag}: at most two Clave/Ojo boxes per section ({boxes})')
             ok(all(it.get('say') in audio for ex in exs if ex['type'].startswith('listen') for it in ex['items']), f'{tag}: every listening question has its own audio')
             ok(pg.locator('.ex-sec__count').first.inner_text().startswith(f'Ejercicio 1 de {len(exs)}'), f'{tag}: exercises numbered (1 de {len(exs)})')
+            want_rem = [ex['remember'] for ex in exs if ex.get('remember')]
+            shown = [t.replace('Recuerda: ', '', 1) for t in pg.locator('.ex-remember').all_inner_texts()]
+            ok(shown == want_rem, f'{tag}: every «Recuerda» line is shown above its exercise ({len(want_rem)})')
             for s in body['sections']:
                 if s.get('dialogue'):
                     ok(pg.locator(f'#sec-{s["id"]} .dialogue__line').count() == len(s['dialogue']), f'{tag}: dialogue «{s["id"]}» with {len(s["dialogue"])} lines')
