@@ -135,3 +135,7 @@
 .order__built .chip { background: var(--soft); }
 .order__actions { display: flex; gap: 8px; }
 .order__actions .btn-secondary[disabled] { opacity: 0.5; cursor: default; }
+
+/* «Recuerda»: what an exercise depends on, just above it (butter: not a Clave/Ojo box) */
+.ex-remember { margin: 0 0 14px; padding: 10px 14px; background: var(--butter); color: #111111; border-radius: var(--radius-m); font-size: 0.95rem; line-height: 1.45; }
+.ex-remember b { font-weight: 700; }

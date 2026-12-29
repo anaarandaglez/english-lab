@@ -129,6 +129,7 @@ function renderExercises(unit, list = []) {
     ${list.map((ex, i) => `<section class="lesson-sec ex-sec${exDone(unit, ex) ? ' is-done' : ''}" id="ex-${esc(ex.id)}">
       <span class="ex-sec__count">Ejercicio ${i + 1} de ${list.length}${exDone(unit, ex) ? ' · <b>Hecho ✓</b>' : sets(unit, ex.id).size ? ` · ${sets(unit, ex.id).size} de ${ex.items.length}` : ''}</span>
       <h3 class="lesson-sec__title" tabindex="-1">${esc(ex.title)}</h3>
+      ${ex.remember ? `<p class="ex-remember"><b>Recuerda:</b> ${esc(ex.remember)}</p>` : ''}
       <ol class="ex-list">${ex.items.map((item, j) => renderItem(unit, ex, item, j)).join('')}</ol>
       ${sets(unit, ex.id).size ? `<button class="btn-secondary" type="button" data-reset="${esc(ex.id)}">Repetir este ejercicio</button>` : ''}
     </section>`).join('')}
